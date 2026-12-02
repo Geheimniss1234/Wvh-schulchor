@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>WvH Schulchor | Neue Testversion</title>
+  <link rel="stylesheet" href="style.css?v=20261125-christmas3">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
+  <script defer src="app-update.js?v=20261202-test2"></script>
+  <script defer src="demo.js?v=20261119e"></script>
+</head>
+<body>
+  <header class="site-header"><div class="header-inner"><div><span class="eyebrow">WILHELM-VON-HUMBOLDT-SCHULE</span><h1>Unser Schulchor</h1><p>Gemeinsam singen. Auch wenn wir nicht im selben Raum sind.</p></div><div class="notes"><span aria-hidden="true">♫ </span><button type="button" id="demoNote" class="demo-note" aria-label="Anmeldeauswahl" onclick="if(window.openWvhDemo){window.openWvhDemo()}else{import('./demo.js?v=20261119e').then(()=>window.openWvhDemo&&window.openWvhDemo()).catch(()=>alert('Die Anmeldeauswahl konnte nicht geladen werden. Bitte Seite neu laden.'))}">♪</button><span aria-hidden="true"> ♬</span></div></div></header>
+  <div id="message" aria-live="polite" role="status" class="toast" hidden></div>
+  <div class="notice" style="max-width:1100px;margin:12px auto;padding:12px 18px"><b>Neue Testversion · 02.12.2026</b> — Kamera-Hintergründe, Gesangshilfe und Videoabgabe. Diese Seite verwendet dieselben geschützten Konten und Lieder; bitte nur mit freigegebenen Testaufnahmen prüfen. <a href="./index.html">Zur bisherigen Version</a></div>
+  <main id="app" class="main-wrap"><section class="panel centered"><h2>Schulchor wird vorbereitet …</h2><p>Die Verbindung wird geladen.</p></section></main>
+  <footer>WvH Schulchor · Geschützter Testbetrieb · Keine echten Schüleraufnahmen vor Freigabe durch die Schule</footer>
+</body>
+</html>
