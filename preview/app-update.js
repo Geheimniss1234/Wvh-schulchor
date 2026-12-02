@@ -216,7 +216,7 @@ async function uploadMedia(){let file=state.trackFile;const song=findSong();if(!
 async function refreshMics(ask=true){const select=$('micSelect');if(!select||!navigator.mediaDevices?.enumerateDevices)return;
   let temp=null;if(ask){temp=await navigator.mediaDevices.getUserMedia({audio:true});}
   try{const devices=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput');select.innerHTML='<option value="">Standardmikrofon</option>'+devices.map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===state.deviceId?'selected':''}>${esc(d.label||'Mikrofon '+(i+1))}</option>`).join('');}finally{temp?.getTracks().forEach(t=>t.stop());}}
-function stopRecorder(){stopGuide();const media=$('recMedia')?.querySelector('audio,video');if(media)media.pause();festiveStop();state.countdownActive=false;lockRecordingInputs(false);if(state.recorder){state.recorder.onstop=null;state.recorder.ondataavailable=null;if(state.recorder.state==='recording'){try{state.recorder.stop()}catch{}}}state.recorder=null;state.videoRecorder=null;state.videoStream?.getTracks().forEach(t=>t.stop());state.videoStream=null;state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;state.pcmCapture?.close();state.pcmCapture=null;if(state.timer)clearInterval(state.timer);state.timer=null;}
+function stopRecorder(){stopGuide();const media=$('recMedia')?.querySelector('audio,video');if(media)media.pause();festiveStop();state.countdownActive=false;state.recordFinishing=false;lockRecordingInputs(false);if(state.recorder){state.recorder.onstop=null;state.recorder.ondataavailable=null;if(state.recorder.state==='recording'){try{state.recorder.stop()}catch{}}}state.recorder=null;state.videoRecorder=null;state.videoStream?.getTracks().forEach(t=>t.stop());state.videoStream=null;state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;state.pcmCapture?.close();state.pcmCapture=null;if(state.timer)clearInterval(state.timer);state.timer=null;}
 function clearPending(){if(state.pending?.url)URL.revokeObjectURL(state.pending.url);if(state.pending?.videoUrl)URL.revokeObjectURL(state.pending.videoUrl);state.pending=null;}
 function recordingUi(live){const s=$('micStage'),go=$('startRecording'),stop=$('stopRecording');if(!s)return;s.classList.toggle('recording-live',live);if(go)go.classList.toggle('hidden',live);if(stop)stop.classList.toggle('hidden',!live);}
 function setRecordingStatus(message){if($('recLive'))$('recLive').innerHTML=message;}
@@ -263,7 +263,7 @@ let festiveWork=Promise.resolve(), festivePending=null;
 const festiveImages=new Map();
 const customBackgroundIndex=7;
 function clearCustomBackground(){if(festiveFiles[customBackgroundIndex])URL.revokeObjectURL(festiveFiles[customBackgroundIndex]);festiveFiles.length=customBackgroundIndex;festiveNames.length=customBackgroundIndex;festiveImages.delete(customBackgroundIndex);if(festiveChoice===customBackgroundIndex)festiveChoice=0;}
-async function setCustomBackground(file){if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Bitte JPG, PNG oder WEBP bis 12 MB auswählen.');const owner=state.user?.id,url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(state.user?.id!==owner||state.page!=='record'||state.countdownActive||state.recorder?.state==='recording')return;clearCustomBackground();festiveNames[customBackgroundIndex]='Mein Hintergrund';festiveFiles[customBackgroundIndex]=url;festiveImages.set(customBackgroundIndex,Promise.resolve(img));festiveChoice=customBackgroundIndex;festiveButtons();if(festiveSession||festivePending)await festivePreview();}finally{if(festiveFiles[customBackgroundIndex]!==url)URL.revokeObjectURL(url);}}
+async function setCustomBackground(file){if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12*1024*1024)throw Error('Bitte JPG, PNG oder WEBP bis 12 MB auswählen.');const owner=state.user?.id,url=URL.createObjectURL(file);try{const img=new Image();img.src=url;await img.decode();if(state.user?.id!==owner||state.page!=='record'||state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')return;clearCustomBackground();festiveNames[customBackgroundIndex]='Mein Hintergrund';festiveFiles[customBackgroundIndex]=url;festiveImages.set(customBackgroundIndex,Promise.resolve(img));festiveChoice=customBackgroundIndex;festiveButtons();if($('customBackgroundStatus'))$('customBackgroundStatus').textContent='Eigenes Bild ausgewählt: '+file.name+'. Klicke auf „Kamera testen“.';if(festiveSession||festivePending)await festivePreview();}finally{if(festiveFiles[customBackgroundIndex]!==url)URL.revokeObjectURL(url);}}
 function festiveStatus(text){const el=$('festiveStatus');if(el)el.textContent=text;}
 function festiveArt(n){
   if(!festiveImages.has(n))festiveImages.set(n,new Promise((resolve,reject)=>{
@@ -276,7 +276,7 @@ function festiveCover(ctx,img,width,height){
   const scale=Math.max(width/iw,height/ih),w=iw*scale,h=ih*scale;
   ctx.drawImage(img,(width-w)/2,(height-h)/2,w,h);
 }
-function festivePicker(){return '<div class="row" style="margin:10px 0"><button type="button" class="button-secondary" data-action="camera-test">Kamera testen</button><button type="button" class="button-secondary" data-action="camera-off">Kamera ausschalten</button></div><p id="festiveStatus" class="muted" role="status" aria-live="polite">Wähle deinen Hintergrund und klicke auf „Kamera testen“.</p><div id="festiveChoices" class="festive-choices" role="group" aria-label="Virtueller Hintergrund"></div><label for="customBackgroundFile">Eigenen Hintergrund hochladen</label><input id="customBackgroundFile" type="file" accept="image/jpeg,image/png,image/webp"><p class="tiny muted">Das Hintergrundbild bleibt in dieser Sitzung auf deinem Gerät.</p>';}
+function festivePicker(){return '<div class="row" style="margin:10px 0"><button type="button" class="button-secondary" data-action="camera-test">Kamera testen</button><button type="button" class="button-secondary" data-action="camera-off">Kamera ausschalten</button></div><p id="festiveStatus" class="muted" role="status" aria-live="polite">Wähle deinen Hintergrund und klicke auf „Kamera testen“.</p><div id="festiveChoices" class="festive-choices" role="group" aria-label="Virtueller Hintergrund"></div><div class="panel" style="margin-top:12px"><h4>Eigener Hintergrund</h4><button type="button" class="button-secondary" data-action="choose-background">+ Eigenen Hintergrund hochladen</button><input id="customBackgroundFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><p id="customBackgroundStatus" class="tiny muted">'+(festiveFiles[customBackgroundIndex]?'Eigenes Bild ausgewählt.':'JPG, PNG oder WEBP bis 12 MB.')+' Klicke anschließend auf „Kamera testen“.</p><p class="tiny muted">Das Bild selbst bleibt in dieser Sitzung auf deinem Gerät; es ist nur im abgegebenen Kameravideo sichtbar.</p></div>';}
 function festiveButtons(){
   const el=$('festiveChoices');if(!el)return;el.replaceChildren();
   festiveNames.forEach((name,n)=>{
@@ -374,7 +374,7 @@ async function festiveStart(generation,choice){
 }
 
 async function startRecord(){
-  if(state.recorder?.state==='recording'||state.countdownActive)return;
+  if(state.recorder?.state==='recording'||state.countdownActive||state.recordFinishing||state.pending?.submitting)return;
   const song=findSong();
   if(!song||!canRecord(song))throw Error('Dieses Lied ist nicht zum Einsingen freigegeben.');
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Dein Browser unterstützt hier keine Aufnahme.');
@@ -420,7 +420,7 @@ async function startRecord(){
       capture?.close();
       state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;
       festiveStop();const preview=$('cameraPreview');if(preview){preview.srcObject=null;preview.style.display='none';}
-      if(state.timer)clearInterval(state.timer);state.timer=null;recordingUi(false);lockRecordingInputs(false);
+      if(state.timer)clearInterval(state.timer);state.timer=null;state.recordFinishing=false;recordingUi(false);lockRecordingInputs(false);
       try{
         if(recordingFailed)throw Error('Wiedergabe konnte nicht starten. Bitte erneut aufnehmen.');
         if(!recorded.size)throw Error('Aufnahme war leer. Bitte erneut versuchen.');
@@ -466,7 +466,7 @@ async function startRecord(){
 }
 function finishRecord(){
   if(state.recorder?.state==='recording'){
-    state.recorder.stop();
+    state.recordFinishing=true;state.recorder.stop();
     setRecordingStatus('Aufnahme wird vorbereitet …');
   }
 }
@@ -691,7 +691,7 @@ function wavFromBuffer(buffer){let n=buffer.numberOfChannels,frames=buffer.lengt
 async function exportMix(){const status=$('studioStatus');if(status)status.textContent='Spuren werden geladen …';let tracks=await getMixerTracks(),rate=44100,accompaniment=$('includeAccompaniment')?.checked?await getAccompanimentTrack():null;let duration=Math.max(...tracks.map(t=>Math.max(0,t.offset)+Math.max(0,t.buffer.duration-Math.max(0,-t.offset))),accompaniment?.duration||0);if(duration>600)throw Error('Maximal 10 Minuten Mixdauer in dieser Version.');let out=new OfflineAudioContext(2,Math.max(1,Math.ceil(duration*rate)),rate),headroom=Math.max(1,Math.sqrt(tracks.length+(accompaniment?1:0)));if(accompaniment){const source=out.createBufferSource(),gain=out.createGain();source.buffer=accompaniment;gain.gain.value=.8/headroom;source.connect(gain).connect(out.destination);source.start(0);}for(let t of tracks){let source=out.createBufferSource(),g=out.createGain();source.buffer=t.buffer;g.gain.value=t.volume/headroom;source.connect(g).connect(out.destination);source.start(Math.max(0,t.offset),Math.max(0,-t.offset));}if(status)status.textContent='WAV wird erstellt …';let mixed=await out.startRendering();const blob=wavFromBuffer(mixed),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=cleanFilename(findSong()?.title||'Schulchor')+'-Mix.wav';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);if(status)status.textContent='WAV-Datei heruntergeladen.';}
 
 async function handleAction(button){const action=button.dataset.action;switch(action){case 'retry':await refresh();break;
-  case 'logout':if(state.pending?.submitting||state.countdownActive||state.recorder?.state==='recording')throw Error('Bitte Aufnahme oder Abgabe zuerst abschließen.');if(!confirm('Möchtest du dich wirklich abmelden?\n\nTippe auf „OK“, um die Abmeldung zu bestätigen. Mit „Abbrechen“ bleibst du angemeldet.'))break;await sb.auth.signOut();await enterSession(null);break;
+  case 'logout':if(state.pending?.submitting||state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')throw Error('Bitte Aufnahme oder Abgabe zuerst abschließen.');if(!confirm('Möchtest du dich wirklich abmelden?\n\nTippe auf „OK“, um die Abmeldung zu bestätigen. Mit „Abbrechen“ bleibst du angemeldet.'))break;await sb.auth.signOut();await enterSession(null);break;
   case 'new-song':state.page='new-song';render();break;
   case 'save-song-status':await saveSongStatus();break;
   case 'save-assignments':await saveAssignments();break;
@@ -700,6 +700,7 @@ async function handleAction(button){const action=button.dataset.action;switch(ac
   case 'remove-song-media':await removeSongMedia();break;
   case 'go-record':state.page='record';render();break;
   case 'refresh-mics':await refreshMics();notify('Mikrofone aktualisiert.');break;
+  case 'choose-background':if(!state.countdownActive&&!state.recordFinishing&&state.recorder?.state!=='recording')$('customBackgroundFile')?.click();break;
   case 'camera-test':if(!state.countdownActive&&state.recorder?.state!=='recording')await festivePreview();break;
   case 'camera-off':if(!state.countdownActive&&state.recorder?.state!=='recording'){festiveStop();$('cameraEnabled').checked=false;}break;
   case 'toggle-lyrics':{const panel=$('lyricsPanel');if(panel)panel.hidden=!panel.hidden;break;}
@@ -715,7 +716,7 @@ async function handleAction(button){const action=button.dataset.action;switch(ac
   case 'export-mix':await exportMix();break;
 }}
 async function onClick(e){const button=e.target.closest('button');if(!button)return;
-  try{if(button.dataset.page){if(state.pending?.submitting)throw Error('Bitte die Abgabe zuerst abschließen.');if(state.countdownActive||state.recorder?.state==='recording')throw Error('Bitte zuerst die Aufnahme beenden.');stopMix();state.page=button.dataset.page;render();return;}
+  try{if(button.dataset.page){if(state.pending?.submitting)throw Error('Bitte die Abgabe zuerst abschließen.');if(state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')throw Error('Bitte zuerst die Aufnahme beenden.');stopMix();state.page=button.dataset.page;render();return;}
     if(button.dataset.openSong){state.songId=button.dataset.openSong;state.page='song';render();return;}
     if(button.dataset.listen){await listenRecord(button.dataset.listen);return;}
     if(button.dataset.downloadAudio||button.dataset.downloadVideo){button.disabled=true;try{await downloadRecording(button.dataset.downloadAudio||button.dataset.downloadVideo,button.dataset.downloadVideo?'video':'audio');}finally{if(button.isConnected)button.disabled=false;}return;}
@@ -730,7 +731,7 @@ async function onClick(e){const button=e.target.closest('button');if(!button)ret
 async function onSubmit(e){const form=e.target;if(!['loginForm','songCreateForm','createStudentForm'].includes(form.id))return;e.preventDefault();try{
   if(form.id==='loginForm')await login(form);if(form.id==='songCreateForm')await createSong(form);if(form.id==='createStudentForm')await createStudent(form);
 }catch(err){notify(errText(err),true);}}
-async function onChange(e){const el=e.target;try{if(el.id==='customBackgroundFile'){await setCustomBackground(el.files?.[0]);return;}if(el.id==='guideFile'){const f=el.files?.[0];clearGuide();if(f){if(f.size>maxUpload)throw Error('Gesangshilfe darf höchstens 48 MB groß sein.');state.guideFile=f;$('guideStatus').textContent='Ausgewählt: '+f.name;}return;}if(el.id==='guideOwn'){const id=el.value;clearGuide();if(id&&myRecs(state.songId).some(r=>r.id===id)){state.guideRecId=id;el.value=id;$('guideStatus').textContent='Eigene Aufnahme ausgewählt.';}return;}}catch(err){notify(errText(err),true);return;}if(el.id==='cameraEnabled'&&!el.checked&&!state.countdownActive&&state.recorder?.state!=='recording')festiveStop();if(el.id==='recSongSelect'){if(state.countdownActive||state.recorder?.state==='recording'){el.value=state.songId;notify('Aufnahme erst beenden.',true);return;}clearPending();state.songId=el.value;render();}else if(el.id==='studioSong'){stopMix();state.songId=el.value;render();}else if(el.dataset.gain){const lab=$('gainlabel_'+el.dataset.gain);if(lab)lab.textContent=el.value+' %';}}
+async function onChange(e){const el=e.target;try{if(el.id==='customBackgroundFile'){const f=el.files?.[0];el.value='';await setCustomBackground(f);return;}if(el.id==='guideFile'){const f=el.files?.[0];state.guideFile=null;state.guideRecId=null;if($('guideOwn'))$('guideOwn').value='';$('guideStatus').textContent='Keine Gesangshilfe ausgewählt.';if(f){if(!f.size||f.size>maxUpload){el.value='';throw Error('Gesangshilfe muss zwischen 1 Byte und 48 MB groß sein.');}state.guideFile=f;$('guideStatus').textContent='Ausgewählt: '+f.name;}return;}if(el.id==='guideOwn'){const id=el.value;clearGuide();if(id&&myRecs(state.songId).some(r=>r.id===id)){state.guideRecId=id;el.value=id;$('guideStatus').textContent='Eigene Aufnahme ausgewählt.';}return;}}catch(err){notify(errText(err),true);return;}if(el.id==='cameraEnabled'&&!el.checked&&!state.countdownActive&&state.recorder?.state!=='recording')festiveStop();if(el.id==='recSongSelect'){if(state.pending?.submitting||state.recordFinishing||state.countdownActive||state.recorder?.state==='recording'){el.value=state.songId;notify('Aufnahme oder Abgabe erst beenden.',true);return;}clearPending();state.songId=el.value;render();}else if(el.id==='studioSong'){stopMix();state.songId=el.value;render();}else if(el.dataset.gain){const lab=$('gainlabel_'+el.dataset.gain);if(lab)lab.textContent=el.value+' %';}}
 async function main(){if(!window.supabase?.createClient){$('app').innerHTML='<section class="panel centered"><h2>Verbindung nicht verfügbar</h2><p>Die Supabase-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung und Browser-Sperren prüfen.</p></section>';return;}
   sb=window.supabase.createClient(CONFIG.url,CONFIG.publishableKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
   $('app').addEventListener('click',onClick);$('app').addEventListener('submit',onSubmit);$('app').addEventListener('change',onChange);$('app').addEventListener('input',e=>{const el=e.target;if(el.id==='backingVolume'){const m=$('recMedia')?.querySelector('audio,video');if(m)m.volume=Number(el.value)/100;}if(el.id==='guideVolume'&&state.guideGain)state.guideGain.gain.value=Number(el.value)/100;});
