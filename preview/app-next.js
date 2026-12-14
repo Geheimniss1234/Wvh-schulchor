@@ -60,13 +60,13 @@ async function requestPasswordReset(){
   notify('Falls ein Konto mit dieser Adresse besteht und der E-Mail-Versand eingerichtet ist, erhältst du einen Link zum Zurücksetzen.');
 }
 function recoveryView(){
-  return '<section class="panel centered"><h2>Neues Passwort vergeben</h2><p class="tiny muted">'+esc(state.recoveryEmail||'')+'</p><form id="recoverPasswordForm" class="stack"><label for="newPassword">Neues Passwort (mindestens 12 Zeichen)</label><input type="password" id="newPassword" name="newPassword" minlength="12" required autocomplete="new-password"><label for="repeatPassword">Passwort wiederholen</label><input type="password" id="repeatPassword" name="repeatPassword" minlength="12" required autocomplete="new-password"><button type="submit" class="button">Neues Passwort speichern</button></form><p><a href="./test.html">Abbrechen</a></p></section>';
+  return '<section class="panel centered"><h2>Neues Passwort vergeben</h2><p class="tiny muted">'+esc(state.recoveryEmail||'')+'</p><form id="recoverPasswordForm" class="stack"><label for="newPassword">Neues Passwort (mindestens 12 Zeichen)</label><input type="password" id="newPassword" name="newPassword" minlength="12" required autocomplete="new-password"><label for="repeatPassword">Passwort wiederholen</label><input type="password" id="repeatPassword" name="repeatPassword" minlength="12" required autocomplete="new-password"><button type="submit" class="button">Neues Passwort speichern</button></form><p><a href="'+esc(location.pathname)+'">Abbrechen</a></p></section>';
 }
 async function recoverPassword(form){
   if(state.accountBusy||!state.recoveryUser)throw Error('Dieser Reset-Link ist nicht mehr gültig.');
   const next=validateNewPassword(form),btn=form.querySelector('button[type="submit"]');state.accountBusy=true;btn.disabled=true;
   try{const user=throwIfError(await sb.auth.getUser())?.user;if(user?.id!==state.recoveryUser)throw Error('Reset-Sitzung ungültig. Bitte einen neuen Link anfordern.');
-    throwIfError(await sb.auth.updateUser({password:next}));form.reset();await sb.auth.signOut({scope:'local'});state.recoveryUser=null;$('app').innerHTML='<section class="panel centered"><h2>Passwort geändert</h2><p>Du kannst dich jetzt mit deinem neuen Passwort anmelden.</p><a class="button" href="./test.html">Zur Anmeldung</a></section>';
+    throwIfError(await sb.auth.updateUser({password:next}));form.reset();await sb.auth.signOut({scope:'local'});state.recoveryUser=null;$('app').innerHTML='<section class="panel centered"><h2>Passwort geändert</h2><p>Du kannst dich jetzt mit deinem neuen Passwort anmelden.</p><a class="button" href="'+esc(location.pathname)+'">Zur Anmeldung</a></section>';
   }finally{state.accountBusy=false;btn.disabled=false;}
 }
 function songsView(){let songs=isTeacher()?state.songs:state.songs.filter(s=>state.assignments.some(a=>a.song_id===s.id&&a.student_id===state.user?.id));
@@ -560,8 +560,8 @@ async function startRecord(){
     state.recorder=recorder;
     recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
     recorder.onstop=()=>{
-      cleanupPlayback();
       if(!current()||state.recorder!==recorder)return;
+      cleanupPlayback();
       state.recordCleanup=null;state.recordAttempt=null;
       const recorded=new Blob(chunks,{type:recorder.mimeType||(camera?'video/webm':'audio/webm')});
       const capture=state.pcmCapture;capture?.end();state.pcmCapture=null;
@@ -895,11 +895,11 @@ function abortVideoExport(){
 function ensureVideoJob(job){
   if(job.cancelled||state.videoExport!==job||state.user?.id!==job.owner||state.songId!==job.songId||state.page!=='studio')throw Error('Videoexport abgebrochen.');
 }
-function videoReady(video){
+function videoReady(video,signal){
   if(video.readyState>=2)return Promise.resolve();
-  return new Promise((ok,fail)=>{let timer;const clean=()=>{clearTimeout(timer);video.removeEventListener('loadeddata',ready);video.removeEventListener('canplay',ready);video.removeEventListener('error',bad);};
-    const ready=()=>{clean();ok();},bad=()=>{clean();fail(Error('Ein Kameravideo kann in diesem Browser nicht gelesen werden.'))};
-    video.addEventListener('loadeddata',ready);video.addEventListener('canplay',ready);video.addEventListener('error',bad);timer=setTimeout(bad,30000);
+  return new Promise((ok,fail)=>{let timer;const clean=()=>{clearTimeout(timer);video.removeEventListener('loadeddata',ready);video.removeEventListener('canplay',ready);video.removeEventListener('error',bad);signal?.removeEventListener('abort',cancelled);};
+    const ready=()=>{clean();ok();},bad=()=>{clean();fail(Error('Ein Kameravideo kann in diesem Browser nicht gelesen werden.'))},cancelled=()=>{clean();fail(Error('Videoexport abgebrochen.'));};
+    video.addEventListener('loadeddata',ready);video.addEventListener('canplay',ready);video.addEventListener('error',bad);signal?.addEventListener('abort',cancelled,{once:true});timer=setTimeout(bad,30000);if(signal?.aborted)cancelled();
   });
 }
 async function loadExportVideo(job,track){
@@ -910,7 +910,19 @@ async function loadExportVideo(job,track){
   if(job.videoBytes>400*1024*1024)throw Error('Die Videos sind zusammen größer als 400 MB. Bitte weniger Stimmen gleichzeitig auswählen.');
   const url=URL.createObjectURL(blob),video=document.createElement('video');video.muted=true;video.volume=0;video.playsInline=true;video.preload='auto';
   const tile={track,video,url,started:false,finished:false};job.tiles.push(tile);
-  video.src=url;await videoReady(video);ensureVideoJob(job);return tile;
+  video.src=url;await videoReady(video,job.controller.signal);ensureVideoJob(job);
+  const skip=Math.max(0,-track.offset);
+  if(skip>.12&&(!Number.isFinite(video.duration)||skip<video.duration))await seekExportVideo(video,skip,job.controller.signal);
+  ensureVideoJob(job);return tile;
+}
+function seekExportVideo(video,time,signal){
+  if(Math.abs(video.currentTime-time)<.06)return Promise.resolve();
+  return new Promise((ok,fail)=>{
+    let timer;const clean=()=>{clearTimeout(timer);video.removeEventListener('seeked',done);video.removeEventListener('error',bad);signal?.removeEventListener('abort',cancelled);};
+    const done=()=>{clean();ok();},bad=()=>{clean();fail(Error('Ein Kameravideo lässt sich nicht zuverlässig zeitlich verschieben. Bitte einen anderen Browser oder eine kleinere Korrektur testen.'));},cancelled=()=>{clean();fail(Error('Videoexport abgebrochen.'));};
+    video.addEventListener('seeked',done);video.addEventListener('error',bad);signal?.addEventListener('abort',cancelled,{once:true});timer=setTimeout(bad,12000);
+    if(signal?.aborted){cancelled();return;}try{video.currentTime=time;}catch{bad();}
+  });
 }
 function videoGrid(n,width,height){
   const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),gap=8,top=48;
@@ -943,13 +955,14 @@ async function exportChoirVideo(){
   const song=findSong(),settings=mixSettings();
   if(!settings.some(t=>t.r.video_path))throw Error('Bitte mindestens eine Aufnahme mit Kameravideo auswählen.');
   if(!confirm('Das Chorvideo enthält die ausgewählten Kamerabilder und Gesangsspuren. Export nur bei vorliegender Freigabe durch die Schule und die betroffenen Personen. Die Datei wird lokal gespeichert.'))return;
-  stopMix();const ctx=state.audioContext||(state.audioContext=new (window.AudioContext||window.webkitAudioContext)());await ctx.resume();
+  stopMix();const ctx=state.audioContext||(state.audioContext=new (window.AudioContext||window.webkitAudioContext)());
   const job={owner:state.user.id,songId:song.id,title:song.title,controller:new AbortController(),cancelled:false,tiles:[],videoBytes:0,sources:[],gains:[],streams:[],frame:null,recorder:null,playError:null};state.videoExport=job;
   const status=$('studioStatus'),canvas=$('videoMixCanvas'),cancel=$('cancelVideoExport'),include=!!$('includeAccompaniment')?.checked;
   const say=t=>{if(status?.isConnected)status.textContent=t;};if(cancel)cancel.hidden=false;
   const visibility=()=>{if(document.hidden){job.cancelReason='Der Videoexport wurde beendet, weil die Seite nicht mehr sichtbar war.';abortVideoExport();}};
   document.addEventListener('visibilitychange',visibility);
   try{
+    await ctx.resume();ensureVideoJob(job);
     say('Audiospuren werden geladen …');const tracks=await getMixerTracks(settings);ensureVideoJob(job);
     const accompaniment=include?await getAccompanimentTrack(song):null;ensureVideoJob(job);
     const duration=mixDuration(tracks,accompaniment);if(duration<=0||duration>600)throw Error('Videoexport ist auf maximal 10 Minuten begrenzt.');
@@ -1054,7 +1067,7 @@ async function main(){if(!window.supabase?.createClient){$('app').innerHTML='<se
     $('app').addEventListener('submit',onSubmit);
     const {data,error}=await sb.auth.getSession();
     const session=data?.session;
-    if(error||!session?.user||!hash.get('access_token')){$('app').innerHTML='<section class="panel centered"><h2>Reset-Link ungültig oder abgelaufen</h2><p><a href="./test.html">Neuen Link anfordern</a></p></section>';return;}
+    if(error||!session?.user||!hash.get('access_token')){$('app').innerHTML='<section class="panel centered"><h2>Reset-Link ungültig oder abgelaufen</h2><p><a href="'+esc(location.pathname)+'">Neuen Link anfordern</a></p></section>';return;}
     const user=throwIfError(await sb.auth.getUser())?.user;
     if(!user||user.id!==session.user.id)throw Error('Reset-Sitzung ungültig.');
     state.recoveryUser=user.id;state.recoveryEmail=user.email;history.replaceState(null,'',location.pathname);$('app').innerHTML=recoveryView();return;
