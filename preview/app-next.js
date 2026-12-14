@@ -90,7 +90,7 @@ function lyricsMarkup(s){const words=songLyrics(s);return '<div class="panel" st
 async function saveLyrics(){if(!isTeacher())throw Error('Nur die Lehrkraft darf Liedtexte ändern.');const s=findSong();if(!s)return;const words=($('songLyricsEdit')?.value||'').trim();if(words.length>12000)throw Error('Der Liedtext ist zu lang.');const description=songNotes(s)+(words?lyricsTag+words:'');throwIfError(await sb.from('songs').update({description}).eq('id',s.id));await refresh();notify('Liedtext für alle gespeichert.');}
 
 function recordView(){let songs=state.songs.filter(s=>canRecord(s));let selected=songs.find(s=>s.id===state.songId)||songs[0];if(selected)state.songId=selected.id;
-  return `<h2>${isTeacher()?'Selbst einsingen':'Deine Stimme einsingen'}</h2><p class="muted">Drei Schritte: Begleitung anhören, aufnehmen, kontrollieren und abgeben.</p>${songs.length?`<section class="panel"><label for="recSongSelect">Welches Lied?</label><select id="recSongSelect" class="song-select">${songs.map(s=>`<option value="${esc(s.id)}" ${s.id===state.songId?'selected':''}>${esc(s.title)}</option>`).join('')}</select><div id="recMedia"><p class="muted">Begleitung wird geladen …</p></div>${lyricsMarkup(selected)}${guideMarkup(selected)}<label for="micSelect">Mikrofon</label><div class="row"><select id="micSelect" class="song-select"><option value="">Standardmikrofon</option></select><button class="button-secondary" data-action="refresh-mics">Mikrofone anzeigen</button></div><div class="panel" style="margin:14px 0"><label><input type="checkbox" id="cameraEnabled" checked> Kamera mitaufnehmen (freiwillig)</label><p class="tiny muted">Wenn aktiviert, werden Bild und Gesang gleichzeitig in einem Video mit Ton aufgenommen. Deine Gesangsspur wird zusätzlich als Audio gespeichert. Bei der Abgabe werden Video und Ton geschützt an Frau Nolte übertragen. Die Kamera ist vorausgewählt, wird aber erst beim Test oder Aufnahmestart nach deiner Browser-Freigabe aktiviert. Entferne den Haken für reine Tonaufnahmen.</p><video id="cameraPreview" autoplay muted playsinline style="display:none;width:100%;max-width:380px;border-radius:12px;background:#111" aria-label="Kameravorschau"></video>${festivePicker()}</div><div class="mic-stage" id="micStage"><div id="recLive">Bereit zur Aufnahme</div><div class="timer" id="recTimer">00:00</div><p class="tiny muted">Nach 3 Sekunden Countdown startet die Aufnahme. Mit Begleitmusik endet sie automatisch 5 Sekunden nach dem Lied; du kannst sie jederzeit selbst beenden. Benutze Kopfhörer.</p><button class="button" id="startRecording" data-action="start-record">● Aufnahme starten</button><button class="button-danger hidden" id="stopRecording" data-action="stop-record">■ Aufnahme beenden</button></div><div id="reviewArea"></div><p class="tiny muted">Du bist angemeldet als <b>${esc(state.profile.display_name||state.profile.username)}</b> (${esc(state.user.email||'')}).</p></section>` :'<div class="notice">'+(isTeacher()?'Bitte zuerst ein Lied zum Einsingen freigeben.':'Du hast gerade kein aktives Lied zum Einsingen. Frau Nolte kann dir eines zuweisen.')+'</div>'}`;}
+  return `<h2>${isTeacher()?'Selbst einsingen':'Deine Stimme einsingen'}</h2><p class="muted">Drei Schritte: Begleitung anhören, aufnehmen, kontrollieren und abgeben.</p>${songs.length?`<section class="panel"><label for="recSongSelect">Welches Lied?</label><select id="recSongSelect" class="song-select">${songs.map(s=>`<option value="${esc(s.id)}" ${s.id===state.songId?'selected':''}>${esc(s.title)}</option>`).join('')}</select><div id="recMedia"><p class="muted">Begleitung wird geladen …</p></div>${lyricsMarkup(selected)}${guideMarkup(selected)}<label for="micSelect">Mikrofon</label><div class="row"><select id="micSelect" class="song-select"><option value="">Standardmikrofon</option></select><button class="button-secondary" data-action="refresh-mics">Mikrofone anzeigen</button></div><div class="panel" style="margin:14px 0"><label><input type="checkbox" id="cameraEnabled" checked> Kamera mitaufnehmen (freiwillig)</label><p class="tiny muted">Wenn aktiviert, werden Bild und Gesang gleichzeitig in einem Video mit Ton aufgenommen. Deine Gesangsspur wird zusätzlich als Audio gespeichert. Bei der Abgabe werden Video und Ton geschützt an Frau Nolte übertragen. Die Kamera ist vorausgewählt, wird aber erst beim Test oder Aufnahmestart nach deiner Browser-Freigabe aktiviert. Entferne den Haken für reine Tonaufnahmen.</p><video id="cameraPreview" autoplay muted playsinline style="display:none;width:100%;max-width:380px;border-radius:12px;background:#111" aria-label="Kameravorschau"></video>${festivePicker()}</div><div class="mic-stage" id="micStage"><div id="recLive">Bereit zur Aufnahme</div><div class="timer" id="recTimer">00:00</div><p class="tiny muted">Nach 3 Sekunden Countdown startet die Aufnahme. Mit Begleitmusik enden Kamera und Tonaufnahme gemeinsam automatisch 5 Sekunden nach dem Lied. Ohne Begleitmusik und Gesangshilfe beendest du selbst. Benutze Kopfhörer.</p><button class="button" id="startRecording" data-action="start-record">● Aufnahme starten</button><button class="button-danger hidden" id="stopRecording" data-action="stop-record">■ Aufnahme beenden</button></div><div id="reviewArea"></div><p class="tiny muted">Du bist angemeldet als <b>${esc(state.profile.display_name||state.profile.username)}</b> (${esc(state.user.email||'')}).</p></section>` :'<div class="notice">'+(isTeacher()?'Bitte zuerst ein Lied zum Einsingen freigeben.':'Du hast gerade kein aktives Lied zum Einsingen. Frau Nolte kann dir eines zuweisen.')+'</div>'}`;}
 function trackName(r){return r.track_label?String(r.track_label):'';}
 function importMarkup(){const active=state.songs.filter(s=>s.status==='active');return `<section class="panel"><h3>+ Tonspur importieren</h3><p class="muted">Eine externe Gesangsspur für ein aktives Lied hinzufügen. Sie erscheint auch im Tonstudio.</p>${active.length?`<label for="importSong">Lied</label><select id="importSong" class="song-select">${active.map(s=>`<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('')}</select><label for="importLabel">Bezeichnung der Spur</label><input id="importLabel" maxlength="90" placeholder="z. B. Sopran oder Alt"><label for="importTrack">Audiodatei (MP3, WAV, M4A, OGG, WEBM)</label><input type="file" id="importTrack" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm"><button class="button" data-action="import-track">Tonspur importieren</button>`:'<p>Bitte zuerst ein Lied zum Einsingen freigeben.</p>'}</section>`;}
 function guideApprovalButton(r){
@@ -129,7 +129,7 @@ function submissionsView(own=false){
   }).join('');
   return '<h2>'+(own?(isTeacher()?'Meine Aufnahmen':'Meine Abgaben'):'Eingänge')+'</h2><p class="muted">'+(own?'Deine Abgaben, nach Lied sortiert.':'Liedordner öffnen: Aufnahmen sind nach Namen und Datum sortiert.')+'</p>'+(!own&&isTeacher()?importMarkup():'')+(cards||'<section class="panel">Noch keine Aufnahmen.</section>');
 }
-function studioView(){let songs=state.songs.filter(s=>state.recs.some(r=>r.song_id===s.id));let song=songs.find(s=>s.id===state.songId)||songs[0];if(song)state.songId=song.id;let tracks=state.recs.filter(r=>r.song_id===state.songId);return `<h2>Tonstudio</h2><div class="notice"><b>Zeitliche Ausrichtung:</b> Aufnahmen mit Begleitmusik erhalten eine automatische Startzeit-Korrektur. Zusätzlich kannst du Spuren manuell verschieben. Geräte-Latenz und musikalische Einsätze werden noch nicht automatisch analysiert.</div><section class="panel">${songs.length?`<label for="studioSong">Lied</label><select id="studioSong" class="song-select">${songs.map(s=>`<option value="${esc(s.id)}" ${s.id===state.songId?'selected':''}>${esc(s.title)}</option>`).join('')}</select><h3 style="margin-top:20px">Stimmen (${tracks.length}) · ${tracks.filter(r=>r.video_path).length} Videos</h3><p class="tiny muted">Lautstärke kannst du während der Wiedergabe ändern. Zeitkorrekturen und die Auswahl der Stimmen werden beim nächsten Start übernommen.</p><div id="mixerTracks">${tracks.map(r=>{let p=state.people.find(x=>x.id===r.student_id);return `<div class="mixer-track"><div><label><input type="checkbox" id="include_${esc(r.id)}" checked> Stimme verwenden</label><br><b>${esc(p?.display_name||p?.username||'Schüler')}${r.track_label?' · '+esc(trackName(r)):''}</b><div class="tiny muted">${fmtDate(r.created_at)} · ${r.video_path?'Video vorhanden':'Nur Audio'}</div>${r.video_path?`<button class="button-secondary" data-download-video="${esc(r.id)}">Video herunterladen</button>`:''}</div><div><label for="gain_${esc(r.id)}">Lautstärke <span id="gainlabel_${esc(r.id)}">80 %</span></label><input id="gain_${esc(r.id)}" type="range" min="0" max="150" value="80" data-gain="${esc(r.id)}"></div><div><label for="offset_${esc(r.id)}">Manuelle Korrektur (ms) · Auto: ${-Number(r.reference_lead_ms||0)} ms</label><input id="offset_${esc(r.id)}" type="number" min="-10000" max="10000" step="10" value="0" data-offset="${esc(r.id)}"></div></div>`}).join('')}</div><p class="tiny muted">Die gespeicherte automatische Startkorrektur wird zusätzlich zur manuellen Eingabe berücksichtigt. Positive manuelle Werte starten später; negative schneiden den Anfang ab. Die Korrektur schätzt nur den Beginn der Begleitmusik, nicht die Mikrofon-Latenz.</p>${song?.accompaniment_path?`<p><label><input type="checkbox" id="includeAccompaniment" checked> Begleitmusik im fertigen Lied mitmischen</label></p>`:''}<div class="row"><button class="button" data-action="play-mix">▶ Mix anhören</button><button class="button-secondary" data-action="stop-mix">■ Stopp</button><button class="button-secondary" data-action="export-mix">Mix als WAV herunterladen</button><button class="button" data-action="export-video">Chorvideo exportieren</button><button class="button-secondary" data-action="cancel-video" id="cancelVideoExport" hidden>Videoexport abbrechen</button></div><p id="studioStatus" class="muted" aria-live="polite"></p><canvas id="videoMixCanvas" width="1280" height="720" style="width:100%;max-width:720px;border-radius:12px;background:#111" hidden></canvas>`:'Noch keine eingereichten Aufnahmen.'}</section>`;}
+function studioView(){let songs=state.songs.filter(s=>state.recs.some(r=>r.song_id===s.id));let song=songs.find(s=>s.id===state.songId)||songs[0];if(song)state.songId=song.id;let tracks=state.recs.filter(r=>r.song_id===state.songId);return `<h2>Tonstudio</h2><div class="notice"><b>Zeitliche Ausrichtung:</b> Aufnahmen mit Begleitmusik erhalten eine automatische Startzeit-Korrektur. Zusätzlich kannst du Spuren manuell verschieben. Geräte-Latenz und musikalische Einsätze werden noch nicht automatisch analysiert.</div><section class="panel">${songs.length?`<label for="studioSong">Lied</label><select id="studioSong" class="song-select">${songs.map(s=>`<option value="${esc(s.id)}" ${s.id===state.songId?'selected':''}>${esc(s.title)}</option>`).join('')}</select><h3 style="margin-top:20px">Stimmen (${tracks.length}) · ${tracks.filter(r=>r.video_path).length} Videos</h3><p class="tiny muted">Lautstärke kannst du während der Wiedergabe ändern. Zeitkorrekturen und die Auswahl der Stimmen werden beim nächsten Start übernommen.</p><div id="mixerTracks">${tracks.map(r=>{let p=state.people.find(x=>x.id===r.student_id);return `<div class="mixer-track"><div><label><input type="checkbox" id="include_${esc(r.id)}" checked> Stimme verwenden</label><br><b>${esc(p?.display_name||p?.username||'Schüler')}${r.track_label?' · '+esc(trackName(r)):''}</b><div class="tiny muted">${fmtDate(r.created_at)} · ${r.video_path?'Video vorhanden':'Nur Audio'}</div>${r.video_path?`<button class="button-secondary" data-download-video="${esc(r.id)}">Video herunterladen</button>`:''}</div><div><label for="gain_${esc(r.id)}">Lautstärke <span id="gainlabel_${esc(r.id)}">80 %</span></label><input id="gain_${esc(r.id)}" type="range" min="0" max="150" value="80" data-gain="${esc(r.id)}"></div><div><label for="offset_${esc(r.id)}">Manuelle Korrektur (ms) · Auto: ${-Number(r.reference_lead_ms||0)} ms</label><input id="offset_${esc(r.id)}" type="number" min="-10000" max="10000" step="10" value="0" data-offset="${esc(r.id)}"></div></div>`}).join('')}</div><p class="tiny muted">Die gespeicherte automatische Startkorrektur wird zusätzlich zur manuellen Eingabe berücksichtigt. Positive manuelle Werte starten später; negative schneiden den Anfang ab. Neue Audio-Playbacks und Gesangshilfen starten auf einer gemeinsamen Audio-Uhr. Die automatische Korrektur schätzt den Wiedergabebeginn; alte Aufnahmen, Mikrofon-Latenz und musikalische Einsätze können eine manuelle Korrektur benötigen.</p>${song?.accompaniment_path?`<p><label><input type="checkbox" id="includeAccompaniment" checked> Begleitmusik im fertigen Lied mitmischen</label></p>`:''}<div class="row"><button class="button" data-action="play-mix">▶ Mix anhören</button><button class="button-secondary" data-action="stop-mix">■ Stopp</button><button class="button-secondary" data-action="export-mix">Mix als WAV herunterladen</button><button class="button" data-action="export-video">Chorvideo exportieren</button><button class="button-secondary" data-action="cancel-video" id="cancelVideoExport" hidden>Videoexport abbrechen</button></div><p id="studioStatus" class="muted" aria-live="polite"></p><canvas id="videoMixCanvas" width="1280" height="720" style="width:100%;max-width:720px;border-radius:12px;background:#111" hidden></canvas>`:'Noch keine eingereichten Aufnahmen.'}</section>`;}
 function render(){stopMix();releaseRecordMedia();stopGuide();state.guideFile=null;state.guideRecId=null;festiveStop();if(!state.user){$('app').innerHTML=loginView();return;}if(!state.profile){$('app').innerHTML='<section class="panel"><h2>Profil nicht gefunden</h2><p>Für dieses Konto ist noch kein Schulchor-Profil eingerichtet. Bitte Frau Nolte benachrichtigen.</p><button class="button" data-action="logout">Abmelden</button></section>';return;}
   const teacher=isTeacher();if(!teacher&&!['songs','song','record','mine','account'].includes(state.page))state.page='songs';let body='';
   switch(state.page){case 'songs':body=songsView();break;case 'song':body=teacher?manageSongView():studentSongView();break;case 'new-song':body=teacher?newSongView():songsView();break;case 'people':body=teacher?peopleView():songsView();break;case 'record':body=recordView();break;case 'mine':body=submissionsView(true);break;case 'submissions':body=submissionsView(false);break;case 'studio':body=studioView();break;case 'account':body=accountView();break;default:body=songsView()}
@@ -167,7 +167,7 @@ async function createSong(form){let title=form.elements.title.value.trim(),descr
 async function saveSongStatus(){let s=findSong();if(!s)return;const status=$('songStatusEdit')?.value;throwIfError(await sb.from('songs').update({status}).eq('id',s.id));await refresh();notify('Liedstatus gespeichert.');}
 async function saveAssignments(){const s=findSong();if(!s)return;const want=new Set(Array.from(document.querySelectorAll('.assignBox:checked')).map(el=>el.value));const existing=state.assignments.filter(a=>a.song_id===s.id);const old=new Set(existing.map(a=>a.student_id));let remove=existing.filter(a=>!want.has(a.student_id)).map(a=>a.id);let add=Array.from(want).filter(id=>!old.has(id)).map(student_id=>({song_id:s.id,student_id}));if(remove.length)throwIfError(await sb.from('assignments').delete().in('id',remove));if(add.length)throwIfError(await sb.from('assignments').insert(add));await refresh();notify('Zuweisungen gespeichert.');}
 function mediaMarkup(url,path,mime){let attr=esc(url);return mediaIsVideo(path,mime)?`<video class="media" controls playsinline preload="metadata" src="${attr}"></video>`:`<audio class="media" controls preload="metadata" src="${attr}"></audio>`;}
-function releaseRecordMedia(){if(state.recordMediaBlobUrl){URL.revokeObjectURL(state.recordMediaBlobUrl);state.recordMediaBlobUrl=null;}state.recordPreload=null;}
+function releaseRecordMedia(){state.recordBufferCache=null;if(state.recordMediaBlobUrl){URL.revokeObjectURL(state.recordMediaBlobUrl);state.recordMediaBlobUrl=null;}state.recordPreload=null;}
 function waitMediaReady(media){
   if(media.readyState>=2)return Promise.resolve();
   return new Promise((ok,fail)=>{let timer;const clean=()=>{clearTimeout(timer);media.removeEventListener('loadeddata',ready);media.removeEventListener('canplay',ready);media.removeEventListener('error',bad);};
@@ -226,7 +226,7 @@ async function prepareGuide(){
   }
   const buffer=await ctx.decodeAudioData(bytes);if(offset>=buffer.duration)throw Error('Gesangshilfe ist zu kurz.');return {ctx,buffer,offset};
 }
-function playGuide(guide,onended){if(!guide)return;const {ctx,buffer,offset}=guide;const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;gain.gain.value=Number($('guideVolume')?.value??60)/100;source.connect(gain).connect(ctx.destination);source.onended=onended||null;state.guideSource=source;state.guideGain=gain;source.start(ctx.currentTime,offset);}
+function playGuide(guide,onended,when){if(!guide)return;const {ctx,buffer,offset}=guide;const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;gain.gain.value=Number($('guideVolume')?.value??60)/100;source.connect(gain).connect(ctx.destination);source.onended=onended||null;state.guideSource=source;state.guideGain=gain;source.start(when??ctx.currentTime,offset);}
 async function previewGuide(){
   if(state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')return;
   stopGuide();const owner=state.user?.id,songId=state.songId,choice=state.guideRecId,file=state.guideFile;
@@ -236,6 +236,36 @@ async function previewGuide(){
   $('recMedia')?.querySelector('audio,video')?.pause();
   playGuide(guide,()=>{if($('guideStatus'))$('guideStatus').textContent='Gesangshilfe beendet.';});
   if($('guideStatus'))$('guideStatus').textContent='Gesangshilfe wird abgespielt …';
+}
+function stopRecordingBacking(){
+  const source=state.recordBackingSource,gain=state.recordBackingGain;
+  state.recordBackingSource=null;state.recordBackingGain=null;
+  if(source){try{source.onended=null;source.stop();source.disconnect();}catch{}}
+  if(gain){try{gain.disconnect();}catch{}}
+}
+async function prepareRecordingBacking(media,ctx){
+  if(!media||media.tagName!=='AUDIO'||!ctx)return null;
+  const url=media.src;if(state.recordBufferCache?.url===url)return {ctx,buffer:state.recordBufferCache.buffer};
+  try{
+    const response=await fetch(url);if(!response.ok)throw Error('Playback nicht lesbar.');
+    const buffer=await ctx.decodeAudioData(await response.arrayBuffer());
+    if(buffer.duration<=0)throw Error('Playback ist leer.');
+    if(state.recordMediaBlobUrl===url)state.recordBufferCache={url,buffer};
+    return {ctx,buffer};
+  }catch(e){console.warn('Playback wird über den vollständig geladenen Mediaplayer wiedergegeben.',errText(e));return null;}
+}
+function scheduledLeadMs(ctx,when,recordStart){
+  const now=performance.now();let outputTime=now+(when-ctx.currentTime)*1000;
+  try{const stamp=ctx.getOutputTimestamp?.();if(stamp&&stamp.performanceTime>0&&Number.isFinite(stamp.contextTime)){
+    const candidate=stamp.performanceTime+(when-stamp.contextTime)*1000;
+    if(candidate>=now-100&&candidate<=now+2000)outputTime=candidate;
+  }}catch{}
+  return Math.min(120000,Math.max(0,Math.round(outputTime-recordStart)));
+}
+function startScheduledBacking(backing,when,onended){
+  const {ctx,buffer}=backing,source=ctx.createBufferSource(),gain=ctx.createGain();
+  source.buffer=buffer;gain.gain.value=Number($('backingVolume')?.value??80)/100;source.connect(gain).connect(ctx.destination);source.onended=onended;
+  state.recordBackingSource=source;state.recordBackingGain=gain;source.start(when);
 }
 function lockRecordingInputs(locked){for(const id of ['guideFile','guideOwn','voiceLabel','customBackgroundFile','cameraEnabled','micSelect']){const el=$(id);if(el)el.disabled=locked;}}
 
@@ -282,7 +312,7 @@ async function compressLargeVideo(original){
     recorder=new MediaRecorder(stream,{mimeType:outMime,videoBitsPerSecond:videoRate,audioBitsPerSecond:96000});
     const chunks=[];
     const finished=new Promise((ok,fail)=>{
-      recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+      recorder.ondataavailable=e=>{if(e.data?.size){chunks.push(e.data);recordedBytes+=e.data.size;if(recordedBytes>maxUpload-2*1024*1024&&recorder.state==='recording'&&current()){notify('Die Dateigröße nähert sich 48 MB. Die Aufnahme wird sicher beendet.');finishRecord();}}};
       recorder.onerror=e=>fail(Error('Komprimierung fehlgeschlagen.'));
       recorder.onstop=()=>{const b=new Blob(chunks,{type:'video/webm'});b.size?ok(new File([b],original.name.replace(/\.[^.]+$/,'')+'-klein.webm',{type:'video/webm'})):fail(Error('Das Video konnte nicht verarbeitet werden.'));};
     });
@@ -318,7 +348,7 @@ async function uploadMedia(){let file=state.trackFile;const song=findSong();if(!
 async function refreshMics(ask=true){const select=$('micSelect');if(!select||!navigator.mediaDevices?.enumerateDevices)return;
   let temp=null;if(ask){temp=await navigator.mediaDevices.getUserMedia({audio:true});}
   try{const devices=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput');select.innerHTML='<option value="">Standardmikrofon</option>'+devices.map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===state.deviceId?'selected':''}>${esc(d.label||'Mikrofon '+(i+1))}</option>`).join('');}finally{temp?.getTracks().forEach(t=>t.stop());}}
-function stopRecorder(){stopGuide();const media=$('recMedia')?.querySelector('audio,video');if(media)media.pause();festiveStop();state.countdownActive=false;state.recordFinishing=false;lockRecordingInputs(false);if(state.recorder){state.recorder.onstop=null;state.recorder.ondataavailable=null;if(state.recorder.state==='recording'){try{state.recorder.stop()}catch{}}}state.recorder=null;state.videoRecorder=null;state.videoStream?.getTracks().forEach(t=>t.stop());state.videoStream=null;state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;state.pcmCapture?.close();state.pcmCapture=null;if(state.timer)clearInterval(state.timer);state.timer=null;}
+function stopRecorder(){state.recordAttempt=null;const cleanup=state.recordCleanup;state.recordCleanup=null;cleanup?.();stopRecordingBacking();stopGuide();const media=$('recMedia')?.querySelector('audio,video');if(media)media.pause();festiveStop();state.countdownActive=false;state.recordFinishing=false;lockRecordingInputs(false);if(state.recorder){state.recorder.onstop=null;state.recorder.ondataavailable=null;if(state.recorder.state==='recording'){try{state.recorder.stop()}catch{}}}state.recorder=null;state.videoRecorder=null;state.videoStream?.getTracks().forEach(t=>t.stop());state.videoStream=null;state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;state.pcmCapture?.close();state.pcmCapture=null;if(state.timer)clearInterval(state.timer);state.timer=null;}
 function clearPending(){if(state.pending?.url)URL.revokeObjectURL(state.pending.url);if(state.pending?.videoUrl)URL.revokeObjectURL(state.pending.videoUrl);state.pending=null;}
 function recordingUi(live){const s=$('micStage'),go=$('startRecording'),stop=$('stopRecording');if(!s)return;s.classList.toggle('recording-live',live);if(go)go.classList.toggle('hidden',live);if(stop)stop.classList.toggle('hidden',!live);}
 function setRecordingStatus(message){if($('recLive'))$('recLive').innerHTML=message;}
@@ -345,7 +375,7 @@ function startPcmCapture(stream){
   if(!AudioContextClass)throw Error('Dein Browser kann die Gesangsspur nicht getrennt speichern.');
   const ctx=new AudioContextClass();
   const source=ctx.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
-  const processor=ctx.createScriptProcessor(4096,1,1),chunks=[];
+  const processor=ctx.createScriptProcessor(2048,1,1),chunks=[];
   let recording=false;
   processor.onaudioprocess=e=>{
     if(recording)chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
@@ -483,39 +513,56 @@ async function startRecord(){
   stopGuide();clearPending();
   const area=$('reviewArea');if(area)area.innerHTML='';
   const start=$('startRecording');if(start)start.disabled=true;
-  const owner=state.user.id;let cleanupPlayback=()=>{};let recordingFailed=false;
+  const owner=state.user.id,attempt=state.recordAttempt=Symbol();let cleanupPlayback=()=>{};let recordingFailed=false;
+  const current=()=>state.recordAttempt===attempt&&state.user?.id===owner&&state.songId===song.id&&state.page==='record';
+  const ensureCurrent=()=>{if(!current())throw Error('Aufnahme abgebrochen.');};
   try{
     const id=$('micSelect')?.value||state.deviceId;
     state.deviceId=id;state.countdownActive=true;lockRecordingInputs(true);
     const voiceLabel=$('voiceLabel')?.value||null;
     setRecordingStatus('Begleitung und Gesangshilfe werden vorbereitet …');
     const guidePromise=prepareGuide();guidePromise.catch(()=>{});
-    await state.recordPreload;const guide=await guidePromise;
-    if(state.user?.id!==owner||state.songId!==song.id||!state.countdownActive)throw Error('Aufnahme abgebrochen.');
+    let playbackCtx=null;
+    if(song.accompaniment_path&&!mediaIsVideo(song.accompaniment_path,song.accompaniment_mime)){
+      const Context=window.AudioContext||window.webkitAudioContext;
+      if(Context){playbackCtx=state.audioContext||(state.audioContext=new Context());try{await playbackCtx.resume();}catch{playbackCtx=null;}}
+    }
+    await state.recordPreload;const guide=await guidePromise;ensureCurrent();
     const media=$('recMedia')?.querySelector('audio,video');
     if(song.accompaniment_path&&!media)throw Error('Begleitung noch nicht verfügbar. Bitte Seite neu laden.');
     if(media){media.pause();media.currentTime=0;await waitMediaReady(media);}
+    const backing=await prepareRecordingBacking(media,playbackCtx);ensureCurrent();
     const camera=!!$('cameraEnabled')?.checked;
     const audio=id?{deviceId:{ideal:id},echoCancellation:false,noiseSuppression:false,autoGainControl:false}:{echoCancellation:false,noiseSuppression:false,autoGainControl:false};
     // Nur EIN MediaRecorder: Bild und Stimme sind damit in exakt demselben Video.
-    if(camera){const output=await (festivePending||Promise.resolve(festiveSession?.output||null));const cameraOutput=output||await festivePreview();const mic=await navigator.mediaDevices.getUserMedia({audio,video:false});state.stream=new MediaStream([...mic.getAudioTracks(),...cameraOutput.getVideoTracks()]);}else{festiveStop();state.stream=await navigator.mediaDevices.getUserMedia({audio,video:false});}
+    if(camera){
+      const output=await (festivePending||Promise.resolve(festiveSession?.output||null));ensureCurrent();
+      const cameraOutput=output||await festivePreview();ensureCurrent();
+      const mic=await navigator.mediaDevices.getUserMedia({audio,video:false});
+      if(!current()){mic.getTracks().forEach(t=>t.stop());throw Error('Aufnahme abgebrochen.');}
+      state.stream=new MediaStream([...mic.getAudioTracks(),...cameraOutput.getVideoTracks()]);
+    }else{
+      festiveStop();const mic=await navigator.mediaDevices.getUserMedia({audio,video:false});
+      if(!current()){mic.getTracks().forEach(t=>t.stop());throw Error('Aufnahme abgebrochen.');}state.stream=mic;
+    }
     if(camera){
       const preview=$('cameraPreview');if(preview){preview.srcObject=state.stream;preview.style.display='block';preview.play().catch(()=>{});}
       state.pcmCapture=startPcmCapture(state.stream);
-      await state.pcmCapture.context.resume();
+      await state.pcmCapture.context.resume();ensureCurrent();
     }
     const supported=camera?
       ['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t)):
       ['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t));
-    const recorder=new MediaRecorder(state.stream,supported?{mimeType:supported}:undefined);
-    const chunks=[];let referenceLead=0;
+    const recorder=new MediaRecorder(state.stream,{...(supported?{mimeType:supported}:{}),...(camera?{videoBitsPerSecond:750000,audioBitsPerSecond:96000}:{audioBitsPerSecond:128000})});
+    const chunks=[];let referenceLead=0,recordedBytes=0;
     let autoStopTimer=null,accompaniment=null,accompanimentEnded=null;
-    const clearAutoStop=()=>{if(autoStopTimer!==null){clearTimeout(autoStopTimer);autoStopTimer=null;}if(accompaniment&&accompanimentEnded)accompaniment.removeEventListener('ended',accompanimentEnded);accompanimentEnded=null;accompaniment=null;};cleanupPlayback=()=>{clearAutoStop();stopGuide();if(media)media.pause();};
+    const clearAutoStop=()=>{if(autoStopTimer!==null){clearTimeout(autoStopTimer);autoStopTimer=null;}if(accompaniment&&accompanimentEnded)accompaniment.removeEventListener('ended',accompanimentEnded);accompanimentEnded=null;accompaniment=null;};cleanupPlayback=()=>{clearAutoStop();stopRecordingBacking();stopGuide();if(media){media.pause();media.controls=true;}};state.recordCleanup=cleanupPlayback;
     state.recorder=recorder;
     recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
     recorder.onstop=()=>{
       cleanupPlayback();
-      if(state.user?.id!==owner||state.recorder!==recorder)return;
+      if(!current()||state.recorder!==recorder)return;
+      state.recordCleanup=null;state.recordAttempt=null;
       const recorded=new Blob(chunks,{type:recorder.mimeType||(camera?'video/webm':'audio/webm')});
       const capture=state.pcmCapture;capture?.end();state.pcmCapture=null;
       const audioChunks=capture?.chunks||[],sampleRate=capture?.sampleRate||48000;
@@ -541,7 +588,7 @@ async function startRecord(){
       setRecordingStatus(`<b>Aufnahme startet in ${n} …</b>`);
       await new Promise(r=>setTimeout(r,950));
     }
-    if(state.recorder!==recorder)return;
+    if(!current()||state.recorder!==recorder)return;
     state.countdownActive=false;
     recorder.start(300);
     state.pcmCapture?.begin();
@@ -553,22 +600,31 @@ async function startRecord(){
       autoStopTimer=setTimeout(()=>{autoStopTimer=null;if(state.recorder===recorder&&recorder.state==='recording')finishRecord();},5000);
     };
     if($('recTimer'))$('recTimer').textContent='00:00';
-    state.timer=setInterval(()=>{if($('recTimer'))$('recTimer').textContent=humanDuration((Date.now()-state.started)/1000);},250);
-    if(media){
+    state.timer=setInterval(()=>{
+      const elapsed=(Date.now()-state.started)/1000;if($('recTimer'))$('recTimer').textContent=humanDuration(elapsed);
+      if(camera&&state.pcmCapture?.sampleRate&&elapsed>(maxUpload-2*1024*1024)/(2*state.pcmCapture.sampleRate)){notify('Die Tonspur nähert sich der Dateigrenze. Aufnahme wird beendet.');finishRecord();}
+      if(!backing&&media?.ended)endReference();
+    },250);
+    if(media)media.controls=false;
+    if(backing){
+      const when=backing.ctx.currentTime+.12;
+      referenceLead=scheduledLeadMs(backing.ctx,when,localStart);
+      startScheduledBacking(backing,when,endReference);playGuide(guide,null,when);
+    }else if(media){
       accompaniment=media;accompanimentEnded=endReference;media.addEventListener('ended',accompanimentEnded);
       let began=false;
-      const startTogether=()=>{if(began||state.recorder!==recorder||recorder.state!=='recording')return;began=true;referenceLead=Math.min(120000,Math.max(0,Math.round(performance.now()-localStart)));try{playGuide(guide);}catch(e){recordingFailed=true;notify(errText(e),true);finishRecord();}};
+      const startTogether=()=>{if(began||state.recorder!==recorder||recorder.state!=='recording')return;began=true;referenceLead=Math.min(120000,Math.max(0,Math.round(performance.now()-localStart-(Number(media.currentTime)||0)*1000)));try{playGuide(guide);}catch(e){recordingFailed=true;notify(errText(e),true);finishRecord();}};
       media.addEventListener('playing',startTogether,{once:true});
       try{await media.play();startTogether();}catch(e){recordingFailed=true;cleanupPlayback();if(recorder.state==='recording')finishRecord();notify('Begleitung konnte nicht gestartet werden. Bitte erneut aufnehmen.',true);}
       finally{media.removeEventListener('playing',startTogether);}
-    }else if(guide){referenceLead=Math.max(0,Math.round(performance.now()-localStart));playGuide(guide,endReference);}
+    }else if(guide){const when=guide.ctx.currentTime+.12;referenceLead=scheduledLeadMs(guide.ctx,when,localStart);playGuide(guide,endReference,when);}
 
-  }catch(e){cleanupPlayback();stopRecorder();recordingUi(false);setRecordingStatus('Aufnahme konnte nicht starten.');throw e;}
+  }catch(e){if(current()){cleanupPlayback();stopRecorder();recordingUi(false);setRecordingStatus('Aufnahme konnte nicht starten.');throw e;}return;}
   finally{if(start)start.disabled=false;}
 }
 function finishRecord(){
   if(state.recorder?.state==='recording'){
-    state.recordFinishing=true;state.recorder.stop();
+    state.recordFinishing=true;state.recorder.stop();state.recordCleanup?.();
     setRecordingStatus('Aufnahme wird vorbereitet …');
   }
 }
@@ -868,7 +924,7 @@ function drawVideoMix(job,canvas,seconds){
   job.tiles.forEach((tile,i)=>{
     const {video,track}=tile,{x,y,w,h}=grid[i],desired=seconds-track.offset;
     const known=Number.isFinite(video.duration)?video.duration:track.buffer.duration;
-    const within=desired>=0&&desired<known;
+    const within=seconds>=0&&desired>=0&&desired<known;
     c.fillStyle='#232b38';c.fillRect(x,y,w,h);
     if(!within){if(tile.started&&!video.paused)video.pause();return;}
     if(!tile.started){tile.started=true;if(Math.abs(video.currentTime-desired)>.08)video.currentTime=desired;video.play().catch(()=>{job.playError=Error('Ein Kameravideo konnte nicht automatisch abgespielt werden. Bitte Chrome oder Edge verwenden.');});}
@@ -1003,7 +1059,7 @@ async function main(){if(!window.supabase?.createClient){$('app').innerHTML='<se
     if(!user||user.id!==session.user.id)throw Error('Reset-Sitzung ungültig.');
     state.recoveryUser=user.id;state.recoveryEmail=user.email;history.replaceState(null,'',location.pathname);$('app').innerHTML=recoveryView();return;
   }
-  $('app').addEventListener('click',onClick);$('app').addEventListener('submit',onSubmit);$('app').addEventListener('change',onChange);$('app').addEventListener('input',e=>{const el=e.target;if(el.id==='backingVolume'){const m=$('recMedia')?.querySelector('audio,video');if(m)m.volume=Number(el.value)/100;}if(el.id==='guideVolume'&&state.guideGain)state.guideGain.gain.value=Number(el.value)/100;if(el.dataset.gain)updateLiveGain(el);});
+  $('app').addEventListener('click',onClick);$('app').addEventListener('submit',onSubmit);$('app').addEventListener('change',onChange);$('app').addEventListener('input',e=>{const el=e.target;if(el.id==='backingVolume'){const m=$('recMedia')?.querySelector('audio,video');if(m)m.volume=Number(el.value)/100;if(state.recordBackingGain)state.recordBackingGain.gain.value=Number(el.value)/100;}if(el.id==='guideVolume'&&state.guideGain)state.guideGain.gain.value=Number(el.value)/100;if(el.dataset.gain)updateLiveGain(el);});
   const {data,error}=await sb.auth.getSession();if(error)notify(errText(error),true);await enterSession(data?.session||null);
   sb.auth.onAuthStateChange((event,session)=>{if(event==='INITIAL_SESSION')return;setTimeout(()=>{enterSession(session).catch(err=>notify(errText(err),true));},0);});
 }
