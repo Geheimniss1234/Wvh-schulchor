@@ -54,7 +54,7 @@ async function changePassword(form){
 async function requestPasswordReset(){
   const email=String(state.user?.email||$('loginEmail')?.value||'').trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Bitte zuerst deine vollständige E-Mail-Adresse eingeben.');
-  const redirectTo=new URL('test.html',location.href).href;
+  const redirectTo=location.origin+location.pathname;
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo});
   if(error)throw Error('Der Reset-Link konnte nicht angefordert werden. Bitte technische Betreuung kontaktieren.');
   notify('Falls ein Konto mit dieser Adresse besteht und der E-Mail-Versand eingerichtet ist, erhältst du einen Link zum Zurücksetzen.');
@@ -130,7 +130,7 @@ function submissionsView(own=false){
   return '<h2>'+(own?(isTeacher()?'Meine Aufnahmen':'Meine Abgaben'):'Eingänge')+'</h2><p class="muted">'+(own?'Deine Abgaben, nach Lied sortiert.':'Liedordner öffnen: Aufnahmen sind nach Namen und Datum sortiert.')+'</p>'+(!own&&isTeacher()?importMarkup():'')+(cards||'<section class="panel">Noch keine Aufnahmen.</section>');
 }
 function studioView(){let songs=state.songs.filter(s=>state.recs.some(r=>r.song_id===s.id));let song=songs.find(s=>s.id===state.songId)||songs[0];if(song)state.songId=song.id;let tracks=state.recs.filter(r=>r.song_id===state.songId);return `<h2>Tonstudio</h2><div class="notice"><b>Zeitliche Ausrichtung:</b> Aufnahmen mit Begleitmusik erhalten eine automatische Startzeit-Korrektur. Zusätzlich kannst du Spuren manuell verschieben. Geräte-Latenz und musikalische Einsätze werden noch nicht automatisch analysiert.</div><section class="panel">${songs.length?`<label for="studioSong">Lied</label><select id="studioSong" class="song-select">${songs.map(s=>`<option value="${esc(s.id)}" ${s.id===state.songId?'selected':''}>${esc(s.title)}</option>`).join('')}</select><h3 style="margin-top:20px">Stimmen (${tracks.length}) · ${tracks.filter(r=>r.video_path).length} Videos</h3><p class="tiny muted">Lautstärke kannst du während der Wiedergabe ändern. Zeitkorrekturen und die Auswahl der Stimmen werden beim nächsten Start übernommen.</p><div id="mixerTracks">${tracks.map(r=>{let p=state.people.find(x=>x.id===r.student_id);return `<div class="mixer-track"><div><label><input type="checkbox" id="include_${esc(r.id)}" checked> Stimme verwenden</label><br><b>${esc(p?.display_name||p?.username||'Schüler')}${r.track_label?' · '+esc(trackName(r)):''}</b><div class="tiny muted">${fmtDate(r.created_at)} · ${r.video_path?'Video vorhanden':'Nur Audio'}</div>${r.video_path?`<button class="button-secondary" data-download-video="${esc(r.id)}">Video herunterladen</button>`:''}</div><div><label for="gain_${esc(r.id)}">Lautstärke <span id="gainlabel_${esc(r.id)}">80 %</span></label><input id="gain_${esc(r.id)}" type="range" min="0" max="150" value="80" data-gain="${esc(r.id)}"></div><div><label for="offset_${esc(r.id)}">Manuelle Korrektur (ms) · Auto: ${-Number(r.reference_lead_ms||0)} ms</label><input id="offset_${esc(r.id)}" type="number" min="-10000" max="10000" step="10" value="0" data-offset="${esc(r.id)}"></div></div>`}).join('')}</div><p class="tiny muted">Die gespeicherte automatische Startkorrektur wird zusätzlich zur manuellen Eingabe berücksichtigt. Positive manuelle Werte starten später; negative schneiden den Anfang ab. Die Korrektur schätzt nur den Beginn der Begleitmusik, nicht die Mikrofon-Latenz.</p>${song?.accompaniment_path?`<p><label><input type="checkbox" id="includeAccompaniment" checked> Begleitmusik im fertigen Lied mitmischen</label></p>`:''}<div class="row"><button class="button" data-action="play-mix">▶ Mix anhören</button><button class="button-secondary" data-action="stop-mix">■ Stopp</button><button class="button-secondary" data-action="export-mix">Mix als WAV herunterladen</button><button class="button" data-action="export-video">Chorvideo exportieren</button><button class="button-secondary" data-action="cancel-video" id="cancelVideoExport" hidden>Videoexport abbrechen</button></div><p id="studioStatus" class="muted" aria-live="polite"></p><canvas id="videoMixCanvas" width="1280" height="720" style="width:100%;max-width:720px;border-radius:12px;background:#111" hidden></canvas>`:'Noch keine eingereichten Aufnahmen.'}</section>`;}
-function render(){releaseRecordMedia();stopGuide();state.guideFile=null;state.guideRecId=null;festiveStop();if(!state.user){$('app').innerHTML=loginView();return;}if(!state.profile){$('app').innerHTML='<section class="panel"><h2>Profil nicht gefunden</h2><p>Für dieses Konto ist noch kein Schulchor-Profil eingerichtet. Bitte Frau Nolte benachrichtigen.</p><button class="button" data-action="logout">Abmelden</button></section>';return;}
+function render(){stopMix();releaseRecordMedia();stopGuide();state.guideFile=null;state.guideRecId=null;festiveStop();if(!state.user){$('app').innerHTML=loginView();return;}if(!state.profile){$('app').innerHTML='<section class="panel"><h2>Profil nicht gefunden</h2><p>Für dieses Konto ist noch kein Schulchor-Profil eingerichtet. Bitte Frau Nolte benachrichtigen.</p><button class="button" data-action="logout">Abmelden</button></section>';return;}
   const teacher=isTeacher();if(!teacher&&!['songs','song','record','mine','account'].includes(state.page))state.page='songs';let body='';
   switch(state.page){case 'songs':body=songsView();break;case 'song':body=teacher?manageSongView():studentSongView();break;case 'new-song':body=teacher?newSongView():songsView();break;case 'people':body=teacher?peopleView():songsView();break;case 'record':body=recordView();break;case 'mine':body=submissionsView(true);break;case 'submissions':body=submissionsView(false);break;case 'studio':body=studioView();break;case 'account':body=accountView();break;default:body=songsView()}
   $('app').innerHTML=roleShell(body);
@@ -161,7 +161,7 @@ async function refresh(){if(!state.user)return;const owner=state.user.id;state.l
   if(!state.songId&&state.songs.length)state.songId=state.songs[0].id;
   render();
 }catch(e){if(state.user?.id!==owner)return;notify('Daten konnten nicht geladen werden: '+errText(e),true);$('app').innerHTML=`<section class="panel"><h2>Verbindung fehlgeschlagen</h2><p>${esc(errText(e))}</p><button class="button" data-action="retry">Erneut versuchen</button> <button class="button-secondary" data-action="logout">Abmelden</button></section>`;}finally{state.loading=false;}}
-async function enterSession(session){const old=state.user?.id||null,now=session?.user?.id||null;if(old===now&&old!==null)return;stopMix();stopRecorder();clearPending();clearCustomBackground();releaseRecordMedia();stopGuide();state.user=session?.user||null;state.profile=null;state.page='songs';state.songs=[];state.people=[];state.assignments=[];state.recs=[];state.counts=[];state.guides=[];state.guidesAvailable=false;state.songId=null;if(now){$('app').innerHTML='<section class="panel centered">Daten werden geladen …</section>';await refresh();}else render();}
+async function enterSession(session){const old=state.user?.id||null,now=session?.user?.id||null;if(old===now&&old!==null)return;abortVideoExport();stopMix();stopRecorder();clearPending();clearCustomBackground();releaseRecordMedia();stopGuide();state.user=session?.user||null;state.profile=null;state.page='songs';state.songs=[];state.people=[];state.assignments=[];state.recs=[];state.counts=[];state.guides=[];state.guidesAvailable=false;state.songId=null;if(now){$('app').innerHTML='<section class="panel centered">Daten werden geladen …</section>';await refresh();}else render();}
 async function login(form){const email=form.elements.email.value.trim().toLowerCase(),password=form.elements.password.value;const btn=form.querySelector('button[type="submit"]');btn.disabled=true;try{const {error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;form.elements.password.value='';clearNotice();}catch(e){notify('Anmeldung fehlgeschlagen. Bitte E-Mail und Passwort prüfen.',true);}finally{btn.disabled=false;}}
 async function createSong(form){let title=form.elements.title.value.trim(),description=form.elements.description.value.trim(),status=form.elements.status.value;if(!title)throw Error('Titel fehlt');let {data,error}=await sb.from('songs').insert({title,description,status}).select('id').single();if(error)throw error;state.songId=data.id;state.page='song';await refresh();notify('Lied wurde erstellt.');}
 async function saveSongStatus(){let s=findSong();if(!s)return;const status=$('songStatusEdit')?.value;throwIfError(await sb.from('songs').update({status}).eq('id',s.id));await refresh();notify('Liedstatus gespeichert.');}
@@ -773,12 +773,11 @@ function showOneTimeCredentials(email,password,name){const host=$('studentCreate
   host.innerHTML=`<div class="success-box"><h4>Zugangsdaten – nur jetzt sichtbar!</h4><p><b>E-Mail:</b> ${esc(email)}<br><b>Passwort:</b> <code>${esc(password)}</code></p><button type="button" class="button" id="copyInvite">Einladungstext kopieren</button><p class="tiny">Das Passwort wird nicht in unserer Profiltabelle gespeichert. Bitte den Text nur einzeln und geschützt an den betreffenden Schüler weitergeben.</p></div>`;
   $('copyInvite').onclick=async()=>{await navigator.clipboard.writeText(message);notify('Einladungstext kopiert.');};}
 function mixSettings(){return state.recs.filter(r=>r.song_id===state.songId&&$('include_'+r.id)?.checked!==false).map(r=>({r,volume:Number($('gain_'+r.id)?.value??80)/100,offset:(Math.max(-10000,Math.min(10000,Number($('offset_'+r.id)?.value)||0))-Number(r.reference_lead_ms||0))/1000}));}
-async function getMixerTracks(){let settings=mixSettings();if(!settings.length)throw Error('Keine Stimmen für dieses Lied.');if(settings.length>24)throw Error('Bitte höchstens 24 Stimmen auf einmal mischen.');
+async function getMixerTracks(settings=mixSettings()){if(!settings.length)throw Error('Keine Stimmen für dieses Lied.');if(settings.length>24)throw Error('Bitte höchstens 24 Stimmen auf einmal mischen.');
   const ctx=state.audioContext||(state.audioContext=new (window.AudioContext||window.webkitAudioContext)());await ctx.resume();
   let tracks=await Promise.all(settings.map(async t=>{const {data,error}=await sb.storage.from('recordings').createSignedUrl(t.r.audio_path,900);if(error)throw error;const resp=await fetch(data.signedUrl);if(!resp.ok)throw Error('Audiodatei konnte nicht geladen werden');const buf=await ctx.decodeAudioData(await resp.arrayBuffer());return {...t,buffer:buf};}));return tracks;
 }
-async function getAccompanimentTrack(){
-  const song=findSong();
+async function getAccompanimentTrack(song=findSong()){
   if(!song?.accompaniment_path)return null;
   // AudioContext kann bei unterstützten MP4/WebM-Codecs auch die Tonspur eines Videos dekodieren.
   const {data,error}=await sb.storage.from('accompaniments').createSignedUrl(song.accompaniment_path,900);
@@ -802,10 +801,10 @@ function addMixTrack(ctx,destination,buffer,volume,offset,start){
   const source=ctx.createBufferSource(),gain=ctx.createGain();source.buffer=buffer;gain.gain.value=volume;source.connect(gain).connect(destination);source.start(start+Math.max(0,offset),skip);return {source,gain};
 }
 async function playMix(){
-  if(!isTeacher()||state.videoExport)return;stopMix();
+  if(!isTeacher()||state.videoExport||state.audioExport)return;stopMix();
   const token=state.mixToken=Symbol(),songId=state.songId,owner=state.user?.id,status=$('studioStatus');
   if(status)status.textContent='Spuren werden geladen …';
-  const tracks=await getMixerTracks(),accompaniment=$('includeAccompaniment')?.checked?await getAccompanimentTrack():null;
+  const song=findSong(),include=!!$('includeAccompaniment')?.checked,tracks=await getMixerTracks(),accompaniment=include?await getAccompanimentTrack(song):null;
   if(state.mixToken!==token||state.page!=='studio'||state.songId!==songId||state.user?.id!==owner)return;
   const ctx=state.audioContext,start=ctx.currentTime+.2,headroom=Math.max(1,Math.sqrt(tracks.length+(accompaniment?1:0)));state.liveMixHeadroom=headroom;
   if(accompaniment){const a=addMixTrack(ctx,ctx.destination,accompaniment,.8/headroom,0,start);if(a){state.studioSources.push(a.source);state.liveMixGains.backing=a.gain;}}
@@ -814,11 +813,139 @@ async function playMix(){
 }
 
 function wavFromBuffer(buffer){let n=buffer.numberOfChannels,frames=buffer.length,bytes=new ArrayBuffer(44+frames*n*2),dv=new DataView(bytes),pos=0;const str=s=>{for(const ch of s)dv.setUint8(pos++,ch.charCodeAt(0));},u16=v=>{dv.setUint16(pos,v,true);pos+=2;},u32=v=>{dv.setUint32(pos,v,true);pos+=4;};str('RIFF');u32(36+frames*n*2);str('WAVE');str('fmt ');u32(16);u16(1);u16(n);u32(buffer.sampleRate);u32(buffer.sampleRate*n*2);u16(n*2);u16(16);str('data');u32(frames*n*2);let channels=Array.from({length:n},(_,i)=>buffer.getChannelData(i));for(let i=0;i<frames;i++)for(let j=0;j<n;j++){let v=Math.max(-1,Math.min(1,channels[j][i]));dv.setInt16(pos,v<0?v*32768:v*32767,true);pos+=2;}return new Blob([bytes],{type:'audio/wav'});}
-async function exportMix(){const status=$('studioStatus');if(status)status.textContent='Spuren werden geladen …';let tracks=await getMixerTracks(),rate=44100,accompaniment=$('includeAccompaniment')?.checked?await getAccompanimentTrack():null;let duration=Math.max(...tracks.map(t=>Math.max(0,t.offset)+Math.max(0,t.buffer.duration-Math.max(0,-t.offset))),accompaniment?.duration||0);if(duration>600)throw Error('Maximal 10 Minuten Mixdauer in dieser Version.');let out=new OfflineAudioContext(2,Math.max(1,Math.ceil(duration*rate)),rate),headroom=Math.max(1,Math.sqrt(tracks.length+(accompaniment?1:0)));if(accompaniment){const source=out.createBufferSource(),gain=out.createGain();source.buffer=accompaniment;gain.gain.value=.8/headroom;source.connect(gain).connect(out.destination);source.start(0);}for(let t of tracks){let source=out.createBufferSource(),g=out.createGain();source.buffer=t.buffer;g.gain.value=t.volume/headroom;source.connect(g).connect(out.destination);source.start(Math.max(0,t.offset),Math.max(0,-t.offset));}if(status)status.textContent='WAV wird erstellt …';let mixed=await out.startRendering();const blob=wavFromBuffer(mixed),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=cleanFilename(findSong()?.title||'Schulchor')+'-Mix.wav';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);if(status)status.textContent='WAV-Datei heruntergeladen.';}
+function mixDuration(tracks,accompaniment){return Math.max(0,...tracks.map(trackDuration),accompaniment?.duration||0);}
+function saveMixFile(blob,filename){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);
+}
+async function exportMix(){
+  if(!isTeacher()||state.videoExport||state.audioExport)return;stopMix();
+  const status=$('studioStatus'),owner=state.user.id,song=findSong(),include=!!$('includeAccompaniment')?.checked,settings=mixSettings();
+  state.audioExport=true;try{
+    if(status)status.textContent='Spuren werden geladen …';
+    const tracks=await getMixerTracks(settings),accompaniment=include?await getAccompanimentTrack(song):null,rate=44100,duration=mixDuration(tracks,accompaniment);
+    if(duration<=0||duration>600)throw Error('Die Mixdauer muss zwischen 0 und 10 Minuten liegen.');
+    const out=new OfflineAudioContext(2,Math.max(1,Math.ceil(duration*rate)),rate),headroom=Math.max(1,Math.sqrt(tracks.length+(accompaniment?1:0)));
+    if(accompaniment)addMixTrack(out,out.destination,accompaniment,.8/headroom,0,0);
+    for(const t of tracks)addMixTrack(out,out.destination,t.buffer,t.volume/headroom,t.offset,0);
+    if(status)status.textContent='WAV wird erstellt …';const mixed=await out.startRendering();
+    if(state.user?.id!==owner)throw Error('Konto wurde gewechselt.');
+    saveMixFile(wavFromBuffer(mixed),cleanFilename(song?.title||'Schulchor')+'-Mix.wav');if(status)status.textContent='WAV-Datei heruntergeladen.';
+  }finally{state.audioExport=false;}
+}
+function abortVideoExport(){
+  const job=state.videoExport;if(!job)return;job.cancelled=true;
+  job.controller.abort();if(job.recorder?.state==='recording')try{job.recorder.stop();}catch{}
+}
+function ensureVideoJob(job){
+  if(job.cancelled||state.videoExport!==job||state.user?.id!==job.owner||state.songId!==job.songId||state.page!=='studio')throw Error('Videoexport abgebrochen.');
+}
+function videoReady(video){
+  if(video.readyState>=2)return Promise.resolve();
+  return new Promise((ok,fail)=>{let timer;const clean=()=>{clearTimeout(timer);video.removeEventListener('loadeddata',ready);video.removeEventListener('canplay',ready);video.removeEventListener('error',bad);};
+    const ready=()=>{clean();ok();},bad=()=>{clean();fail(Error('Ein Kameravideo kann in diesem Browser nicht gelesen werden.'))};
+    video.addEventListener('loadeddata',ready);video.addEventListener('canplay',ready);video.addEventListener('error',bad);timer=setTimeout(bad,30000);
+  });
+}
+async function loadExportVideo(job,track){
+  ensureVideoJob(job);
+  const signed=throwIfError(await sb.storage.from('recordings').createSignedUrl(track.r.video_path,900));
+  const res=await fetch(signed.signedUrl,{signal:job.controller.signal});if(!res.ok)throw Error('Ein Kameravideo konnte nicht geladen werden.');
+  const blob=await res.blob();ensureVideoJob(job);job.videoBytes+=blob.size;
+  if(job.videoBytes>400*1024*1024)throw Error('Die Videos sind zusammen größer als 400 MB. Bitte weniger Stimmen gleichzeitig auswählen.');
+  const url=URL.createObjectURL(blob),video=document.createElement('video');video.muted=true;video.volume=0;video.playsInline=true;video.preload='auto';
+  const tile={track,video,url,started:false,finished:false};job.tiles.push(tile);
+  video.src=url;await videoReady(video);ensureVideoJob(job);return tile;
+}
+function videoGrid(n,width,height){
+  const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),gap=8,top=48;
+  const w=(width-gap*(cols+1))/cols,h=(height-top-gap*(rows+1))/rows;
+  return Array.from({length:n},(_,i)=>({x:gap+(i%cols)*(w+gap),y:top+gap+Math.floor(i/cols)*(h+gap),w,h}));
+}
+function drawVideoMix(job,canvas,seconds){
+  const c=canvas.getContext('2d');if(!c)throw Error('Video-Zeichenfläche nicht verfügbar.');
+  const width=canvas.width,height=canvas.height,grid=videoGrid(job.tiles.length,width,height);
+  c.fillStyle='#111827';c.fillRect(0,0,width,height);c.fillStyle='#fff';c.font='bold 24px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(job.title,width/2,24,width-32);
+  job.tiles.forEach((tile,i)=>{
+    const {video,track}=tile,{x,y,w,h}=grid[i],desired=seconds-track.offset;
+    const known=Number.isFinite(video.duration)?video.duration:track.buffer.duration;
+    const within=desired>=0&&desired<known;
+    c.fillStyle='#232b38';c.fillRect(x,y,w,h);
+    if(!within){if(tile.started&&!video.paused)video.pause();return;}
+    if(!tile.started){tile.started=true;if(Math.abs(video.currentTime-desired)>.08)video.currentTime=desired;video.play().catch(()=>{job.playError=Error('Ein Kameravideo konnte nicht automatisch abgespielt werden. Bitte Chrome oder Edge verwenden.');});}
+    if(!video.seeking&&!video.ended&&Math.abs(video.currentTime-desired)>.28)video.currentTime=desired;
+    if(!video.seeking&&!video.ended){const drift=desired-video.currentTime;video.playbackRate=Math.max(.95,Math.min(1.05,1+drift*.25));}
+    if(video.readyState>=2&&video.videoWidth&&video.videoHeight){
+      const scale=Math.min(w/video.videoWidth,h/video.videoHeight),dw=video.videoWidth*scale,dh=video.videoHeight*scale;
+      c.drawImage(video,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+    }
+  });
+}
+async function exportChoirVideo(){
+  if(!isTeacher())throw Error('Nur Lehrkräfte können Chorvideos exportieren.');
+  if(state.videoExport||state.audioExport)return;
+  if(!window.MediaRecorder||!window.HTMLCanvasElement?.prototype.captureStream)throw Error('Videoexport wird in diesem Browser nicht unterstützt. Bitte Chrome oder Edge am PC verwenden.');
+  const song=findSong(),settings=mixSettings();
+  if(!settings.some(t=>t.r.video_path))throw Error('Bitte mindestens eine Aufnahme mit Kameravideo auswählen.');
+  if(!confirm('Das Chorvideo enthält die ausgewählten Kamerabilder und Gesangsspuren. Export nur bei vorliegender Freigabe durch die Schule und die betroffenen Personen. Die Datei wird lokal gespeichert.'))return;
+  stopMix();const ctx=state.audioContext||(state.audioContext=new (window.AudioContext||window.webkitAudioContext)());await ctx.resume();
+  const job={owner:state.user.id,songId:song.id,title:song.title,controller:new AbortController(),cancelled:false,tiles:[],videoBytes:0,sources:[],gains:[],streams:[],frame:null,recorder:null,playError:null};state.videoExport=job;
+  const status=$('studioStatus'),canvas=$('videoMixCanvas'),cancel=$('cancelVideoExport'),include=!!$('includeAccompaniment')?.checked;
+  const say=t=>{if(status?.isConnected)status.textContent=t;};if(cancel)cancel.hidden=false;
+  const visibility=()=>{if(document.hidden){job.cancelReason='Der Videoexport wurde beendet, weil die Seite nicht mehr sichtbar war.';abortVideoExport();}};
+  document.addEventListener('visibilitychange',visibility);
+  try{
+    say('Audiospuren werden geladen …');const tracks=await getMixerTracks(settings);ensureVideoJob(job);
+    const accompaniment=include?await getAccompanimentTrack(song):null;ensureVideoJob(job);
+    const duration=mixDuration(tracks,accompaniment);if(duration<=0||duration>600)throw Error('Videoexport ist auf maximal 10 Minuten begrenzt.');
+    const videos=tracks.filter(t=>t.r.video_path&&Math.max(0,-t.offset)<t.buffer.duration);
+    if(!videos.length)throw Error('Keine verwendbaren Kameravideos ausgewählt.');
+    for(let i=0;i<videos.length;i++){say('Kameravideos werden geladen ('+(i+1)+'/'+videos.length+') …');await loadExportVideo(job,videos[i]);}
+    ensureVideoJob(job);
+    const mime=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+    if(!mime)throw Error('Kein unterstütztes Videoformat verfügbar.');
+    const destination=ctx.createMediaStreamDestination(),visual=canvas.captureStream(24);
+    job.streams.push(destination.stream,visual);canvas.hidden=false;
+    const stream=new MediaStream([...visual.getVideoTracks(),...destination.stream.getAudioTracks()]);
+    job.streams.push(stream);const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2200000,audioBitsPerSecond:128000});job.recorder=recorder;
+    const chunks=[];let failure=null;
+    const done=new Promise((resolve,reject)=>{
+      recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+      recorder.onstop=()=>failure?reject(failure):resolve(new Blob(chunks,{type:recorder.mimeType||mime}));
+      recorder.onerror=e=>{failure=Error('Videoexport fehlgeschlagen: '+errText(e.error||e));try{if(recorder.state!=='inactive')recorder.stop();else reject(failure);}catch{reject(failure);}};
+    });done.catch(()=>{});
+    drawVideoMix(job,canvas,-1);recorder.start(500);
+    const start=ctx.currentTime+.2,headroom=Math.max(1,Math.sqrt(tracks.length+(accompaniment?1:0)));
+    const add=(buffer,volume,offset)=>{const a=addMixTrack(ctx,destination,buffer,volume/headroom,offset,start);if(a){job.sources.push(a.source);job.gains.push(a.gain);}};
+    if(accompaniment)add(accompaniment,.8,0);for(const t of tracks)add(t.buffer,t.volume,t.offset);
+    const tick=()=>{
+      if(job.cancelled||recorder.state==='inactive')return;
+      try{
+        ensureVideoJob(job);if(job.playError)throw job.playError;
+        const seconds=ctx.currentTime-start;
+        drawVideoMix(job,canvas,seconds);
+        say('Chorvideo wird erstellt: '+humanDuration(Math.max(0,Math.min(duration,seconds)))+' / '+humanDuration(duration)+' · '+Math.round(Math.max(0,Math.min(1,seconds/duration))*100)+' %');
+        if(seconds>=duration+.15){recorder.stop();return;}
+        job.frame=requestAnimationFrame(tick);
+      }catch(e){failure=e;try{recorder.stop();}catch{}}
+    };
+    job.frame=requestAnimationFrame(tick);
+    const blob=await done;ensureVideoJob(job);if(!blob.size)throw Error('Das exportierte Video ist leer.');
+    saveMixFile(blob,cleanFilename(song.title)+'-Chorvideo.'+(blob.type.includes('mp4')?'mp4':'webm'));say('Chorvideo mit Ton wurde heruntergeladen.');
+  }catch(e){if(job.cancelled){say(job.cancelReason||'Videoexport abgebrochen.');return;}say('Videoexport fehlgeschlagen: '+errText(e));throw e;}
+  finally{
+    document.removeEventListener('visibilitychange',visibility);if(job.frame!==null)cancelAnimationFrame(job.frame);
+    if(job.recorder?.state==='recording')try{job.recorder.stop();}catch{}
+    for(const source of job.sources){try{source.stop();source.disconnect();}catch{}}
+    for(const gain of job.gains){try{gain.disconnect();}catch{}}
+    for(const t of job.tiles){try{t.video.pause();t.video.removeAttribute('src');t.video.load();}catch{}URL.revokeObjectURL(t.url);}
+    for(const stream of job.streams)stream.getTracks().forEach(t=>t.stop());
+    if(cancel)cancel.hidden=true;if(state.videoExport===job)state.videoExport=null;
+  }
+}
 
 async function handleAction(button){const action=button.dataset.action;switch(action){case 'retry':await refresh();break;
   case 'request-reset':await requestPasswordReset();break;
-  case 'logout':if(state.accountBusy||state.videoExport)throw Error('Bitte den laufenden Vorgang zuerst abschließen.');if(state.pending?.submitting||state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')throw Error('Bitte Aufnahme oder Abgabe zuerst abschließen.');if(!confirm('Möchtest du dich wirklich abmelden?\n\nTippe auf „OK“, um die Abmeldung zu bestätigen. Mit „Abbrechen“ bleibst du angemeldet.'))break;await sb.auth.signOut();await enterSession(null);break;
+  case 'logout':if(state.accountBusy||state.videoExport||state.audioExport)throw Error('Bitte den laufenden Vorgang zuerst abschließen.');if(state.pending?.submitting||state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')throw Error('Bitte Aufnahme oder Abgabe zuerst abschließen.');if(!confirm('Möchtest du dich wirklich abmelden?\n\nTippe auf „OK“, um die Abmeldung zu bestätigen. Mit „Abbrechen“ bleibst du angemeldet.'))break;await sb.auth.signOut();await enterSession(null);break;
   case 'new-song':state.page='new-song';render();break;
   case 'save-song-status':await saveSongStatus();break;
   case 'save-assignments':await saveAssignments();break;
@@ -843,9 +970,11 @@ async function handleAction(button){const action=button.dataset.action;switch(ac
   case 'play-mix':await playMix();break;
   case 'stop-mix':stopMix();if($('studioStatus'))$('studioStatus').textContent='Wiedergabe gestoppt.';break;
   case 'export-mix':await exportMix();break;
+  case 'export-video':await exportChoirVideo();break;
+  case 'cancel-video':abortVideoExport();break;
 }}
 async function onClick(e){const button=e.target.closest('button');if(!button)return;
-  try{if(button.dataset.page){if(state.accountBusy||state.videoExport)throw Error('Bitte den laufenden Vorgang zuerst abschließen.');if(state.pending?.submitting)throw Error('Bitte die Abgabe zuerst abschließen.');if(state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')throw Error('Bitte zuerst die Aufnahme beenden.');stopMix();state.page=button.dataset.page;render();return;}
+  try{if(button.dataset.page){if(state.accountBusy||state.videoExport||state.audioExport)throw Error('Bitte den laufenden Vorgang zuerst abschließen.');if(state.pending?.submitting)throw Error('Bitte die Abgabe zuerst abschließen.');if(state.countdownActive||state.recordFinishing||state.recorder?.state==='recording')throw Error('Bitte zuerst die Aufnahme beenden.');stopMix();state.page=button.dataset.page;render();return;}
     if(button.dataset.openSong){state.songId=button.dataset.openSong;state.page='song';render();return;}
     if(button.dataset.listen){await listenRecord(button.dataset.listen);return;}
     if(button.dataset.guideToggle){button.disabled=true;try{await toggleGuideApproval(button.dataset.guideToggle);}finally{if(button.isConnected)button.disabled=false;}return;}
@@ -861,7 +990,7 @@ async function onClick(e){const button=e.target.closest('button');if(!button)ret
 async function onSubmit(e){const form=e.target;if(!['loginForm','songCreateForm','createStudentForm','changePasswordForm','recoverPasswordForm'].includes(form.id))return;e.preventDefault();try{
   if(form.id==='loginForm')await login(form);if(form.id==='songCreateForm')await createSong(form);if(form.id==='createStudentForm')await createStudent(form);if(form.id==='changePasswordForm')await changePassword(form);if(form.id==='recoverPasswordForm')await recoverPassword(form);
 }catch(err){notify(errText(err),true);}}
-async function onChange(e){const el=e.target;try{if(el.id==='customBackgroundFile'){const f=el.files?.[0];el.value='';await setCustomBackground(f);return;}if(el.id==='guideFile'){const f=el.files?.[0];stopGuide();state.guideFile=null;state.guideRecId=null;if($('guideOwn'))$('guideOwn').value='';$('guideStatus').textContent='Keine Gesangshilfe ausgewählt.';if(f){if(!f.size||f.size>maxUpload){el.value='';throw Error('Gesangshilfe muss zwischen 1 Byte und 48 MB groß sein.');}state.guideFile=f;$('guideStatus').textContent='Ausgewählt: '+f.name;}return;}if(el.id==='guideOwn'){const id=el.value;clearGuide();if(id&&guideChoice(id,state.songId)){state.guideRecId=id;el.value=id;$('guideStatus').textContent=id.startsWith('own:')?'Eigene Aufnahme ausgewählt.':'Freigegebene Stimme ausgewählt.';}return;}}catch(err){notify(errText(err),true);return;}if(el.id==='cameraEnabled'&&!el.checked&&!state.countdownActive&&state.recorder?.state!=='recording')festiveStop();if(el.id==='recSongSelect'){if(state.pending?.submitting||state.recordFinishing||state.countdownActive||state.recorder?.state==='recording'){el.value=state.songId;notify('Aufnahme oder Abgabe erst beenden.',true);return;}clearPending();state.songId=el.value;render();}else if(el.id==='studioSong'){if(state.videoExport){el.value=state.songId;notify('Bitte Videoexport zuerst abschließen oder abbrechen.',true);return;}stopMix();state.songId=el.value;render();}else if(el.dataset.gain){const lab=$('gainlabel_'+el.dataset.gain);if(lab)lab.textContent=el.value+' %';}}
+async function onChange(e){const el=e.target;try{if(el.id==='customBackgroundFile'){const f=el.files?.[0];el.value='';await setCustomBackground(f);return;}if(el.id==='guideFile'){const f=el.files?.[0];stopGuide();state.guideFile=null;state.guideRecId=null;if($('guideOwn'))$('guideOwn').value='';$('guideStatus').textContent='Keine Gesangshilfe ausgewählt.';if(f){if(!f.size||f.size>maxUpload){el.value='';throw Error('Gesangshilfe muss zwischen 1 Byte und 48 MB groß sein.');}state.guideFile=f;$('guideStatus').textContent='Ausgewählt: '+f.name;}return;}if(el.id==='guideOwn'){const id=el.value;clearGuide();if(id&&guideChoice(id,state.songId)){state.guideRecId=id;el.value=id;$('guideStatus').textContent=id.startsWith('own:')?'Eigene Aufnahme ausgewählt.':'Freigegebene Stimme ausgewählt.';}return;}}catch(err){notify(errText(err),true);return;}if(el.id==='cameraEnabled'&&!el.checked&&!state.countdownActive&&state.recorder?.state!=='recording')festiveStop();if(el.id==='recSongSelect'){if(state.pending?.submitting||state.recordFinishing||state.countdownActive||state.recorder?.state==='recording'){el.value=state.songId;notify('Aufnahme oder Abgabe erst beenden.',true);return;}clearPending();state.songId=el.value;render();}else if(el.id==='studioSong'){if(state.videoExport||state.audioExport){el.value=state.songId;notify('Bitte Export zuerst abschließen oder abbrechen.',true);return;}stopMix();state.songId=el.value;render();}else if(el.dataset.gain){const lab=$('gainlabel_'+el.dataset.gain);if(lab)lab.textContent=el.value+' %';}}
 async function main(){if(!window.supabase?.createClient){$('app').innerHTML='<section class="panel centered"><h2>Verbindung nicht verfügbar</h2><p>Die Supabase-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung und Browser-Sperren prüfen.</p></section>';return;}
   const hash=new URLSearchParams(location.hash.slice(1)),recovery=hash.get('type')==='recovery';
   sb=window.supabase.createClient(CONFIG.url,CONFIG.publishableKey,{auth:recovery?{persistSession:false,autoRefreshToken:false,detectSessionInUrl:true,storageKey:'wvh-recovery-session'}:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
